@@ -21,14 +21,8 @@ body{font-family:'Poppins',system-ui,sans-serif;background:#0a0a0a;color:#f2f2f2
 body:before{content:"";position:fixed;inset:0;z-index:-2;background:radial-gradient(900px 600px at 15% 0%,#262626,transparent 60%),radial-gradient(800px 700px at 100% 60%,#1d1d1d,transparent 60%),#0a0a0a}
 a{color:inherit;text-decoration:none}
 .wrap{max-width:1080px;margin:0 auto;padding:0 20px}
-/* orbs */
-.orbs{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden}
-.orb{position:absolute;border-radius:50%;background:radial-gradient(circle at 30% 30%,#e8e8e8,#6b6b6b 55%,#111);opacity:.85;filter:blur(.5px);will-change:transform;transition:transform .9s cubic-bezier(.2,.7,.2,1)}
-.orb i{display:block;width:100%;height:100%;border-radius:50%;animation:float 9s ease-in-out infinite}
-.o1{width:260px;height:260px;right:-90px;top:12vh}
-.o2{width:200px;height:200px;left:-80px;top:62vh}
-.o3{width:150px;height:150px;right:8vw;bottom:-60px}
-.o2 i{animation-delay:-3s}.o3 i{animation-delay:-6s}
+/* partículas */
+#fx{position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
 @keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-22px)}}
 /* glass */
 .glass{border-radius:32px;padding:28px;background:linear-gradient(135deg,rgba(255,255,255,.17),rgba(255,255,255,.05) 55%,rgba(255,255,255,.10));border:1.5px solid rgba(255,255,255,.3);-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px);box-shadow:inset 0 2px 0 rgba(255,255,255,.45),0 24px 50px rgba(0,0,0,.4);position:relative;overflow:hidden}
@@ -143,11 +137,7 @@ nav{background:linear-gradient(135deg,rgba(255,255,255,.16),rgba(255,255,255,.05
 </head>
 <body>
 <div class="bar" id="bar"></div>
-<div class="orbs" aria-hidden="true">
-  <div class="orb o1" data-s="30"><i></i></div>
-  <div class="orb o2" data-s="-22"><i></i></div>
-  <div class="orb o3" data-s="16"><i></i></div>
-</div>
+<canvas id="fx" aria-hidden="true"></canvas>
 
 <nav>
   <a href="#topo" class="mark" aria-label="Início">AL</a>
@@ -307,13 +297,29 @@ setTimeout(type,600);
 /* progress bar */
 var bar=document.getElementById('bar');
 addEventListener('scroll',function(){var h=document.documentElement;bar.style.width=(h.scrollTop/(h.scrollHeight-h.clientHeight)*100)+'%'},{passive:true});
-/* orbs follow touch/pointer + scroll */
-var orbs=[].slice.call(document.querySelectorAll('.orb')),px=0,py=0;
-function mv(x,y){px=(x/innerWidth-.5);py=(y/innerHeight-.5);up()}
-function up(){if(rm)return;var sy=scrollY*.08;orbs.forEach(function(o){var s=+o.dataset.s;o.style.transform='translate('+(px*s*3)+'px,'+(py*s*3-sy*(s>0?1:-.6))+'px)'})}
-addEventListener('pointermove',function(e){mv(e.clientX,e.clientY)},{passive:true});
-addEventListener('touchmove',function(e){var t=e.touches[0];mv(t.clientX,t.clientY)},{passive:true});
-addEventListener('scroll',up,{passive:true});
+/* partículas prateadas espalhadas: só aparecem com scroll */
+(function(){
+if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;
+var cv=document.getElementById('fx'),cx=cv.getContext('2d'),N=240,W,H,D,P=[],ls=scrollY,vis=0,last=-1e9,sv=0;
+var sprite=(function(){var c=document.createElement('canvas');c.width=c.height=32;var g=c.getContext('2d'),r=g.createRadialGradient(12,11,.5,16,16,15);r.addColorStop(0,'#ffffff');r.addColorStop(.35,'#dde1e6');r.addColorStop(.75,'#98a0a9');r.addColorStop(1,'rgba(110,116,124,0)');g.fillStyle=r;g.beginPath();g.arc(16,16,15,0,6.2832);g.fill();return c})();
+function build(){D=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*D;cv.height=H*D;cx.setTransform(D,0,0,D,0,0);
+ P=[];for(var i=0;i<N;i++)P.push({x:Math.random()*W,y:Math.random()*H,z:Math.random(),ph:Math.random()*6.283})}
+build();addEventListener('resize',build);
+addEventListener('scroll',function(){last=performance.now()},{passive:true});
+function step(now){
+ var ds=Math.max(-100,Math.min(100,scrollY-ls));ls=scrollY;sv=sv*.8+ds*.2;
+ vis+=((now-last<450?1:0)-vis)*.1;
+ if(vis<.01){cx.clearRect(0,0,W,H);requestAnimationFrame(step);return}
+ cx.clearRect(0,0,W,H);
+ for(var i=0;i<N;i++){var p=P[i],k=.25+p.z*.9;
+  p.y-=ds*k*.55;p.x+=Math.sin(now*.001+p.ph)*.12*(1+Math.abs(sv)*.05);
+  if(p.y<-10)p.y+=H+20;else if(p.y>H+10)p.y-=H+20;
+  if(p.x<-10)p.x+=W+20;else if(p.x>W+10)p.x-=W+20;
+  var w=1.8+p.z*2.2,h=w*(1+Math.min(Math.abs(sv)*.06*k,2.2));
+  cx.globalAlpha=vis*(.3+p.z*.5);cx.drawImage(sprite,p.x-w/2,p.y-h/2,w,h)}
+ requestAnimationFrame(step)}
+requestAnimationFrame(step)
+})();
 /* tilt + spotlight on glass cards */
 document.querySelectorAll('.glass').forEach(function(c){
  function move(x,y){var r=c.getBoundingClientRect(),a=(x-r.left)/r.width,b=(y-r.top)/r.height;c.style.setProperty('--mx',a*100+'%');c.style.setProperty('--my',b*100+'%');c.classList.add('touch');
